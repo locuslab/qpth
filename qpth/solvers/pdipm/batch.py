@@ -245,6 +245,11 @@ def solve_kkt_ir(Q, D, G, A, rx, rs, rz, ry, niter=1):
     """Inefficient iterative refinement."""
     nineq, nz, neq, nBatch = get_sizes(G, A)
 
+    # Without equalities, forward may pass an empty tensor or a scalar.
+    # Match dy=None so the residual calculation skips the equality block.
+    if neq == 0:
+        ry = None
+
     eps = 1e-7
     Q_tilde = Q + eps * torch.eye(nz).type_as(Q).repeat(nBatch, 1, 1)
     D_tilde = D + eps * torch.eye(nineq).type_as(Q).repeat(nBatch, 1, 1)
@@ -322,7 +327,8 @@ def factor_solve_kkt(Q, D, G, A, rx, rs, rz, ry):
         g_ = torch.cat([rx, rs], 1)
         h_ = torch.cat([rz, ry], 1)
     else:
-        A_ = torch.cat([G, torch.eye(nineq).type_as(Q)], 1)
+        A_ = torch.cat(
+            [G, torch.eye(nineq).type_as(Q).expand(nBatch, -1, -1)], 2)
         g_ = torch.cat([rx, rs], 1)
         h_ = rz
 
