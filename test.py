@@ -234,6 +234,23 @@ def test_lu_kkt_solver():
     npt.assert_allclose(dy.numpy(), dy_.numpy(), rtol=RTOL, atol=ATOL)
 
 
+@pytest.mark.parametrize("solver", list(pdipm_b.KKTSolvers))
+def test_forward_without_equalities(solver):
+    # Project two points onto the nonnegative orthant.
+    Q = torch.eye(2, dtype=torch.double).repeat(2, 1, 1)
+    p = torch.tensor([[1., -2.], [-3., 4.]], dtype=torch.double)
+    G, h = -Q, torch.zeros_like(p)
+    A, b = Q.new_empty(0), Q.new_empty(0)
+
+    factors = pdipm_b.pre_factor_kkt(Q, G, A)
+    x, y, z, s = pdipm_b.forward(Q, p, G, h, A, b, *factors, solver=solver)
+
+    assert y is None
+    npt.assert_allclose(x.numpy(), (-p).clamp_min(0).numpy(), atol=1e-6)
+    npt.assert_allclose(z.numpy(), p.clamp_min(0).numpy(), atol=1e-6)
+    npt.assert_allclose(s.numpy(), x.numpy(), atol=1e-6)
+
+
 def test_ir_kkt_solver():
     Q, p, G, h, A, b, d, D, rx, rs, rz, ry = get_kkt_problem()
 
